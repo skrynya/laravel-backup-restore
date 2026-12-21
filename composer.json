@@ -1,5 +1,5 @@
 {
-    "name": "serhii-me/laravel-backup-import",
+    "name": "skrynya/laravel-backup-restore",
     "description": "Streaming archive primitives for Laravel backup and Restore.",
     "type": "library",
     "license": "MIT",
