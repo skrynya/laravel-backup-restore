@@ -22,7 +22,7 @@ database restores and manages permissions.
 From the **consuming application's** root, run:
 
 ```bash
-composer require serhii-me/laravel-backup-import
+composer require skrynya/laravel-backup-restore
 ```
 
 Use the package name declared in `composer.json`. If your Composer registry
