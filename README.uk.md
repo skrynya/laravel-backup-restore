@@ -30,6 +30,9 @@ return [
         'disk' => env('BACKUP_IMPORT_DISK', 'backup_private'),  
 		'prefix' => env('BACKUP_IMPORT_PREFIX','backups'),
     ],
+    'console' => [
+        'enabled' => false,
+    ],
     'export' => [],
     'import' => [
         'profiles' => [],
@@ -359,6 +362,64 @@ lang/vendor/backup-import/{locale}/api.php
 HTTP-коди статусів і поля успішних відповідей не змінюються залежно від локалі.
 
 Помилки, сформовані до виконання контролера (наприклад, middleware автентифікації або відсутнім маршрутом), а також винятки з обробників застосунку використовують власний механізм формування винятків і переклади застосунку.
+
+## Команди Artisan
+
+Для реєстрації чотирьох команд встановіть `backup_import.console.enabled`
+у `true` в опублікованій конфігурації та зареєструйте власну реалізацію
+контракту в сервіс-провайдері застосунку:
+
+```php
+use Skrynya\Laravel\BackupRestore\Console\Contracts\BackupConsoleHandler;
+
+// AppBackupConsoleHandler — реалізація вашого застосунку.
+$this->app->bind(BackupConsoleHandler::class, \App\Services\AppBackupConsoleHandler::class);
+```
+
+За замовчуванням команди не реєструються. Без прив'язаного обробника
+команди завершуються помилкою. Не реєструйте старі класи команд
+із такими ж іменами.
+
+```bash
+php artisan backup:create
+php artisan backup:create --name=inventory.zip --no-media --note="Weekly backup"
+php artisan backup:list
+php artisan backup:restore inventory.zip
+php artisan backup:restore inventory.zip --force --without-media
+php artisan backup:clean --keep=10
+php artisan backup:clean --keep=10 --force
+```
+
+Контракт використовує незмінні DTO у `Console\Data`:
+`CreateBackupOptions`, `RestoreBackupOptions`, `ArchiveSummary` та
+`RestoreResult`. Реалізуйте `create()`, `list()`, `inspect()`, `restore()`
+і `clean()` за допомогою архівних сервісів пакета та власних сервісів
+бази даних і сховища. Створення повертає підтверджений валідний архів,
+список — метадані керованих архівів, а перевірка валідного архіву —
+типізований маніфест. Відновлення повторно перевіряє той самий архів,
+забезпечує транзакції, режим обслуговування, захист від одночасних
+операцій та політику резервної копії перед відновленням. Незавершене
+відновлення повертає помилку. Обробник контролює область сховища,
+безпечні імена та правила зберігання (зокрема захищає архіви,
+що використовуються). Це CLI оператора, а не HTTP-обробник відновлення.
+
+Створення та відновлення підтримують взаємовиключні
+`--with-private-photos` і `--without-private-photos` для застосунків із
+приватними медіа. За замовчуванням діє політика застосунку. Відновлення
+також підтримує `--no-snapshot` і `--confirm-replicas-drained` як запити
+оператора, а не обхід перевірок безпеки. В інтерактивному режимі можна
+обрати архів зі списку. Відновлення та очищення вимагають підтвердження
+або явного `--force`; неінтерактивне відновлення також вимагає назву
+архіву. Кількість архівів, які слід залишити, має бути додатним цілим
+числом. Використовуйте серверний `BACKUP_IMPORT_ENCRYPTION_KEY` замість
+передавання секрету через параметри командного рядка.
+
+Застосунок може налаштувати запуск `backup:create` і
+`backup:clean --keep=10 --force` через Laravel Scheduler із відповідними
+блокуваннями та політикою зберігання. Сам пакет не створює розкладу.
+Повідомлення команд перекладаються через `backup-import::console` (en/uk)
+і можуть бути перевизначені в
+`lang/vendor/backup-import/{locale}/console.php`.
 
 ## Запуск тестів
 

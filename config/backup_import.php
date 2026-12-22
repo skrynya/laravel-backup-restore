@@ -5,6 +5,9 @@ return [
         'disk' => env('BACKUP_IMPORT_DISK', 'backup_private'),
         'prefix' => env('BACKUP_IMPORT_PREFIX','backups'),
     ],
+    'console' => [
+        'enabled' => false,
+    ],
     'export' => [],
     'import' => [
         'profiles' => [],

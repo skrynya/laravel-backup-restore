@@ -6,6 +6,7 @@
     "require": {
         "php": "^8.3",
         "ext-zip": "*",
+        "illuminate/console": "^13.0",
         "illuminate/contracts": ">=13.0",
         "illuminate/routing": ">=13.0",
         "illuminate/support": ">=13.0"

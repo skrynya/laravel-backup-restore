@@ -45,6 +45,9 @@ return [
         'disk' => env('BACKUP_IMPORT_DISK', 'backup_private'),
         'prefix' => env('BACKUP_IMPORT_PREFIX', 'backups'),
     ],
+    'console' => [
+        'enabled' => false,
+    ],
     'export' => [],
     'import' => [
         'profiles' => [],
@@ -156,11 +159,65 @@ use `ZipInspection` and `ZipMemberReader` inside your own authorized job,
 command, or service. Keep archive version checks, dataset allowlists, backup
 protection, restore authorization, and transaction boundaries in that service.
 
-Installing the package does not add migrations, routes, commands, scheduled
-backups, or a restore UI. The tested storage example uses a private local disk;
+Installing the package does not add migrations, routes, scheduled backups, or a restore UI. Artisan commands are available through explicit configuration. The tested storage example uses a private local disk;
 S3/R2 restore is not provided.
 
 [composer-auth]: https://getcomposer.org/doc/articles/authentication-for-private-packages.md
+
+## Artisan commands
+
+To enable the four commands, set `backup_import.console.enabled` to `true`
+in the published configuration and bind your application's implementation
+of the console contract in a service provider:
+
+```php
+use Skrynya\Laravel\BackupRestore\Console\Contracts\BackupConsoleHandler;
+
+// AppBackupConsoleHandler is your application's implementation.
+$this->app->bind(BackupConsoleHandler::class, \App\Services\AppBackupConsoleHandler::class);
+```
+
+The commands are not registered by default. Enabling them without binding
+the handler fails closed. No duplicate legacy command classes should be
+registered under these names.
+
+```bash
+php artisan backup:create
+php artisan backup:create --name=inventory.zip --no-media --note="Weekly backup"
+php artisan backup:list
+php artisan backup:restore inventory.zip
+php artisan backup:restore inventory.zip --force --without-media
+php artisan backup:clean --keep=10
+php artisan backup:clean --keep=10 --force
+```
+
+The contract uses immutable DTOs under `Console\Data`:
+`CreateBackupOptions`, `RestoreBackupOptions`, `ArchiveSummary`, and
+`RestoreResult`. Implement `create()`, `list()`, `inspect()`, `restore()`,
+and `clean()` using the package's archive primitives and the application's
+own database/storage services. Creation returns a confirmed valid archive;
+listing returns managed archive metadata; inspection validates the reference
+and returns the typed manifest. Restore must revalidate the exact archive,
+enforce transaction, maintenance, concurrency and snapshot policies and
+report incomplete restoration as failure. The handler must enforce storage
+scope, safe filenames and retention (including protecting in-use archives).
+This is an operator CLI, not an authenticated HTTP restore handler.
+
+Both creation and restoration accept `--with-private-photos` or
+`--without-private-photos` for hosts with private media. The default is
+the host policy; the flags are mutually exclusive. Restore additionally
+accepts `--no-snapshot` and `--confirm-replicas-drained` as operator requests,
+not as bypasses of host safety checks. Interactive restoration can select an
+archive from the list. Restore and cleanup require confirmation (or explicit
+`--force`); unattended restore also requires the archive reference. Retention
+must be a positive integer. Use the configured server-side
+`BACKUP_IMPORT_ENCRYPTION_KEY` rather than passing a secret on the command line.
+
+A host may schedule `backup:create` and `backup:clean --keep=10 --force`
+through Laravel's scheduler, with locks and retention appropriate to its
+storage and backup policy. The package does not schedule anything by itself.
+Command messages are translated via `backup-import::console` (en/uk) and can
+be overridden in `lang/vendor/backup-import/{locale}/console.php`.
 
 ## Streaming contract
 

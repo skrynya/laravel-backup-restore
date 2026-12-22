@@ -5,10 +5,14 @@ namespace Skrynya\Laravel\BackupRestore;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Skrynya\Laravel\BackupRestore\Archive\ZipArchiveBuilder;
+use Skrynya\Laravel\BackupRestore\Console\Commands\BackupCleanCommand;
+use Skrynya\Laravel\BackupRestore\Console\Commands\BackupCreateCommand;
+use Skrynya\Laravel\BackupRestore\Console\Commands\BackupListCommand;
+use Skrynya\Laravel\BackupRestore\Console\Commands\BackupRestoreCommand;
 use Skrynya\Laravel\BackupRestore\Datasets\DatasetRegistry;
 use Skrynya\Laravel\BackupRestore\Encryption\EncryptedZipArchive;
 
-/** Loads configuration and translations without registering routes or commands. */
+/** Loads configuration and translations with opt-in Artisan commands; HTTP routes remain explicit. */
 final class BackupServiceProvider extends ServiceProvider
 {
     private const string CONFIG = __DIR__.'/../config/backup_import.php';
@@ -52,5 +56,9 @@ final class BackupServiceProvider extends ServiceProvider
     {
         $this->loadTranslationsFrom(__DIR__.'/../lang', 'backup-import');
         $this->publishes([self::CONFIG => $this->app->configPath('backup_import.php')], 'backup-import-config');
+
+        if ($this->app->runningInConsole() && $this->app['config']->get('backup_import.console.enabled') === true) {
+            $this->commands([BackupCreateCommand::class, BackupListCommand::class, BackupRestoreCommand::class, BackupCleanCommand::class]);
+        }
     }
 }
